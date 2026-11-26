@@ -252,26 +252,29 @@ BANK_SOAL_COLS = [
     "Opsi_C", "Opsi_D", "Kunci"
 ]
 
-ADMIN_PHOTO_NAMES = [
-    "IMG_20260723_083642_109.jpg.jpeg",
-    "IMG_20260723_083720_688.jpg (1).jpeg",
-    "IMG_20260723_083756_397.jpg.jpeg",
-    "IMG_20260723_083842_484.jpg.jpeg",
-    "IMG_20260723_083858_241.jpg.jpeg",
-    "IMG_20260723_083924_974.jpg.jpeg",
-    "IMG_20260723_083947_218.jpg.jpeg",
+ADMIN_PHOTOS = [
+    ("Dokumentasi 1", "IMG_20260723_083642_109.jpg.jpeg"),
+    ("Dokumentasi 2", "IMG_20260723_083720_688.jpg (1).jpeg"),
+    ("Dokumentasi 3", "IMG_20260723_083756_397.jpg.jpeg"),
+    ("Dokumentasi 4", "IMG_20260723_083842_484.jpg.jpeg"),
+    ("Dokumentasi 5", "IMG_20260723_083858_241.jpg.jpeg"),
+    ("Dokumentasi 6", "IMG_20260723_083924_974.jpg.jpeg"),
+    ("Dokumentasi 7", "IMG_20260723_083947_218.jpg.jpeg"),
+    ("Foto Profil Admin", "WIN_20261125_10_54_36_Pro.jpg"),
+    ("Logo MI Ashsholahiyah", "LOGO MI.jpg"),
+    ("Logo Kementerian Agama", "Kementerian_Agama_new_logo.png"),
 ]
 
 def render_admin_gallery():
     st.markdown("### 🖼️ Galeri Foto Dokumentasi")
-    st.caption("Foto dokumentasi MI Ashsholahiyah yang tersimpan di repository.")
+    st.caption("Foto dokumentasi dan logo MI Ashsholahiyah.")
 
     photo_cols = st.columns(3)
-    for index, photo_name in enumerate(ADMIN_PHOTO_NAMES):
+    for index, (caption, photo_name) in enumerate(ADMIN_PHOTOS):
         with photo_cols[index % 3]:
             st.image(
                 photo_name,
-                caption=f"Dokumentasi {index + 1}",
+                caption=caption,
                 use_container_width=True,
             )
 
@@ -291,7 +294,6 @@ def authenticate_sheet_user(worksheet_name, username_column, password_column, us
     if not records:
         return None, f"Worksheet '{worksheet_name}' belum memiliki data akun."
 
-    # Pencocokan nama kolom tidak peka huruf besar/kecil dan spasi tepi.
     first_record = records[0]
     actual_columns = {str(column).strip().casefold(): column for column in first_record.keys()}
     username_key = actual_columns.get(username_column.strip().casefold())
