@@ -233,7 +233,7 @@ with st.sidebar.container():
         st.sidebar.error("🔴 Koneksi Terputus")
 
 # ==========================================
-# 5. HEADER UTAMA
+# 5. HEADER & DATA PILIHAN
 # ==========================================
 st.markdown("<div class='main-header'>CBT MI ASHSHOLAHIYAH CILAMAYA</div>", unsafe_allow_html=True)
 st.markdown("<div class='sub-header'>Sistem Ujian Online & Bank Soal Kurikulum Merdeka</div>", unsafe_allow_html=True)
@@ -274,3 +274,116 @@ def render_admin_gallery():
                 caption=f"Dokumentasi {index + 1}",
                 use_container_width=True,
             )
+
+# ==========================================
+# 6. LOGIN PORTAL
+# ==========================================
+def authenticate_sheet_user(worksheet_name, username_column, password_column, username, password):
+    """Cocokkan akun terhadap kolom kredensial pada worksheet yang dikonfigurasi."""
+    if not db_connected or sh is None:
+        return None, "Google Sheets belum terhubung. Periksa konfigurasi [gsheets]."
+
+    try:
+        records = sh.worksheet(worksheet_name).get_all_records()
+    except Exception as exc:
+        return None, f"Tidak dapat membaca worksheet '{worksheet_name}': {exc}"
+
+    if not records:
+        return None, f"Worksheet '{worksheet_name}' belum memiliki data akun."
+
+    # Pencocokan nama kolom tidak peka huruf besar/kecil dan spasi tepi.
+    first_record = records[0]
+    actual_columns = {str(column).strip().casefold(): column for column in first_record.keys()}
+    username_key = actual_columns.get(username_column.strip().casefold())
+    password_key = actual_columns.get(password_column.strip().casefold())
+    if username_key is None or password_key is None:
+        return None, (
+            f"Kolom login tidak ditemukan di worksheet '{worksheet_name}'. "
+            f"Diperlukan kolom '{username_column}' dan '{password_column}'."
+        )
+
+    for record in records:
+        stored_username = str(record.get(username_key, "")).strip()
+        stored_password = str(record.get(password_key, "")).strip()
+        if stored_username.casefold() == username.strip().casefold() and stored_password == password:
+            return record, ""
+    return None, "Nama pengguna/NIS atau kata sandi salah."
+
+
+def render_sheet_login(portal_title, state_key, username_label, worksheet_name, username_column, password_column):
+    current_user = st.session_state.get(state_key)
+    if current_user:
+        display_name = current_user.get("Nama") or current_user.get("nama") or current_user.get(username_column) or username_label
+        st.success(f"Berhasil masuk sebagai {display_name}.")
+        with st.expander("Informasi akun"):
+            for key, value in current_user.items():
+                if str(key).strip().casefold() not in {"password", "kata sandi"} and value not in (None, ""):
+                    st.write(f"**{key}:** {value}")
+        if st.button("Keluar", key=f"logout_{state_key}"):
+            st.session_state[state_key] = None
+            st.rerun()
+        return
+
+    st.subheader(f"🔐 Masuk — {portal_title}")
+    with st.form(key=f"login_form_{state_key}"):
+        username = st.text_input(username_label)
+        password = st.text_input("Kata sandi", type="password")
+        submitted = st.form_submit_button("Masuk", type="primary", use_container_width=True)
+
+    if submitted:
+        if not username.strip() or not password:
+            st.warning("Isi nama pengguna dan kata sandi terlebih dahulu.")
+            return
+        record, error = authenticate_sheet_user(
+            worksheet_name, username_column, password_column, username, password
+        )
+        if record is None:
+            st.error(error)
+            return
+        st.session_state[state_key] = record
+        st.rerun()
+
+
+if portal == "Portal Siswa":
+    auth_config = st.secrets.get("auth", {})
+    render_sheet_login(
+        portal_title="Portal Siswa",
+        state_key="user_siswa",
+        username_label="NIS",
+        worksheet_name=auth_config.get("student_worksheet", "Siswa"),
+        username_column=auth_config.get("student_username_column", "NIS"),
+        password_column=auth_config.get("student_password_column", "Password"),
+    )
+elif portal == "Ruang Guru Kelas":
+    auth_config = st.secrets.get("auth", {})
+    render_sheet_login(
+        portal_title="Ruang Guru Kelas",
+        state_key="user_guru",
+        username_label="Username Guru",
+        worksheet_name=auth_config.get("teacher_worksheet", "Guru"),
+        username_column=auth_config.get("teacher_username_column", "Username"),
+        password_column=auth_config.get("teacher_password_column", "Password"),
+    )
+else:
+    st.subheader("🔐 Masuk — Ruang Admin Master")
+    if st.session_state.user_admin:
+        st.success("Berhasil masuk sebagai Admin Master.")
+        render_admin_gallery()
+        if st.button("Keluar", key="logout_admin"):
+            st.session_state.user_admin = False
+            st.rerun()
+    else:
+        with st.form("login_form_admin"):
+            admin_password_input = st.text_input("Kata sandi Admin", type="password")
+            admin_submitted = st.form_submit_button("Masuk", type="primary", use_container_width=True)
+
+        if admin_submitted:
+            admin_config = st.secrets.get("admin", {})
+            configured_password = admin_config.get("password", "")
+            if not configured_password:
+                st.error("Kata sandi admin belum dikonfigurasi. Tambahkan [admin] password di Streamlit Secrets.")
+            elif admin_password_input == configured_password:
+                st.session_state.user_admin = True
+                st.rerun()
+            else:
+                st.error("Kata sandi admin salah.")
